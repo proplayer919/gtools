@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bilinear corner editor — many tools (Export SVG)</title>
+  <style>
+    :root {
+      --tl: #ff4d4d;
+      --tr: #4d7bff;
+      --bl: #ffd24d;
+      --br: #39d98a;
+      --size: 420px;
+      --radius: 12px;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0
+    }
+
+    body {
+      background: #0b0c0e;
+      color: #e6eef8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+
+    /* left controls */
+    .panel {
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.008));
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      padding: 12px;
+      border-radius: 10px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    h2 {
+      margin: 0 0 8px 0;
+      font-size: 15px
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .row .label {
+      width: 96px;
+      font-size: 13px;
+      color: #c9d5ea
+    }
+
+    input[type="color"] {
+      width: 44px;
+      height: 36px;
+      border: 0;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+      border-radius: 6px
+    }
+
+    .hex {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+      color: #cfe0ff
+    }
+
+    .small {
+      font-size: 12px;
+      color: #9fb0da
+    }
+
+    button {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 0;
+      background: #1e293b;
+      color: #e8eefb;
+      cursor: pointer
+    }
+
+    button.ghost {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      color: #cfe0ff
+    }
+
+    select {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      color: #e6eef8;
+      padding: 6px;
+      border-radius: 8px
+    }
+
+    /* grid of pickers */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px
+    }
+
+    .picker {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.005));
+      border: 1px solid rgba(255, 255, 255, 0.02)
+    }
+
+    .picker .label {
+      font-size: 12px;
+      color: #cbd9f6
+    }
+
+    .picker .meta {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    /* sliders */
+    .sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    .sliderRow {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    input[type="range"] {
+      width: 100%
+    }
+
+    /* tools footer */
+    .tools {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    /* right side: bilinear square + overlays */
+    .stage {
+      min-width: var(--size);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .bilinear {
+      width: var(--size);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 14px 50px rgba(0, 0, 0, .65), inset 0 -6px 20px rgba(0, 0, 0, .12);
+      flex: none;
+      isolation: isolate;
+    }
+
+    .bilinear::after,
+    .bilinear::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    .bilinear::after {
+      background: linear-gradient(to right, var(--bl), var(--br));
+      z-index: 0;
+    }
+
+    .bilinear::before {
+      background: linear-gradient(to right, var(--tl), var(--tr));
+      z-index: 1;
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 100%);
+      -webkit-mask-mode: match-source;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 100%);
+      mask-mode: match-source;
+    }
+
+    .overlay {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border-radius: 8px;
+      font-size: 12px;
+      color: #dbe9ff
+    }
+
+    .cornerLabel {
+      position: absolute;
+      font-size: 12px;
+      color: #eef5ff;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 6px;
+      border-radius: 8px
+    }
+
+    .tlc {
+      left: 10px;
+      top: 10px
+    }
+
+    .trc {
+      right: 10px;
+      top: 10px
+    }
+
+    .blc {
+      left: 10px;
+      bottom: 10px
+    }
+
+    .brc {
+      right: 10px;
+      bottom: 10px
+    }
+
+    /* history row */
+    .history {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .sw {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer
+    }
+
+    /* center info */
+    .infoRow {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px
+    }
+
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+      background: #0f1720;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.03)
+    }
+
+    /* responsive */
+    @media (max-width:980px) {
+      body {
+        flex-direction: column;
+        align-items: center
+      }
+
+      .panel {
+        width: 92%
+      }
+
+      .stage {
+        width: 92%
+      }
+
+      :root {
+        --size: 86vmin
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="panel">
+    <div class="card">
+      <h2>Corner Colors</h2>
+      <div class="grid">
+        <div class="picker" data-corner="tl">
+          <div class="label">Top-left</div>
+          <div class="meta">
+            <input type="color" id="c-tl" value="#ff4d4d">
+            <div class="hex" id="v-tl">#ff4d4d</div>
+            <button class="ghost" data-eyedropper="tl" title="Pick color from screen">✺</button>
+            <button class="ghost" data-swap="tl" title="Swap with opposite">⇄</button>
+          </div>
+        </div>
+
+        <div class="picker" data-corner="tr">
+          <div class="label">Top-right</div>
+          <div class="meta">
+            <input type="color" id="c-tr" value="#4d7bff">
+            <div class="hex" id="v-tr">#4d7bff</div>
+            <button class="ghost" data-eyedropper="tr">✺</button>
+            <button class="ghost" data-swap="tr">⇄</button>
+          </div>
+        </div>
+
+        <div class="picker" data-corner="bl">
+          <div class="label">Bottom-left</div>
+          <div class="meta">
+            <input type="color" id="c-bl" value="#ffd24d">
+            <div class="hex" id="v-bl">#ffd24d</div>
+            <button class="ghost" data-eyedropper="bl">✺</button>
+            <button class="ghost" data-swap="bl">⇄</button>
+          </div>
+        </div>
+
+        <div class="picker" data-corner="br">
+          <div class="label">Bottom-right</div>
+          <div class="meta">
+            <input type="color" id="c-br" value="#39d98a">
+            <div class="hex" id="v-br">#39d98a</div>
+            <button class="ghost" data-eyedropper="br">✺</button>
+            <button class="ghost" data-swap="br">⇄</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px" class="small">HSL quick edit for selected corner:</div>
+      <div class="sliders">
+        <div class="sliderRow">
+          <div class="label" style="width:64px">Hue</div>
+          <input id="s-h" type="range" min="0" max="360" value="0">
+          <div class="hex" id="shVal">0</div>
+        </div>
+        <div class="sliderRow">
+          <div class="label" style="width:64px">Sat</div>
+          <input id="s-s" type="range" min="0" max="100" value="100">
+          <div class="hex" id="ssVal">100%</div>
+        </div>
+        <div class="sliderRow">
+          <div class="label" style="width:64px">Light</div>
+          <input id="s-l" type="range" min="0" max="100" value="50">
+          <div class="hex" id="slVal">50%</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+          <select id="cornerSelect" style="flex:1">
+            <option value="tl">Top-left</option>
+            <option value="tr">Top-right</option>
+            <option value="bl">Bottom-left</option>
+            <option value="br">Bottom-right</option>
+          </select>
+          <button id="applyHsl">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tools</h2>
+      <div class="tools" style="margin-bottom:8px">
+        <button id="random">Randomize</button>
+        <button id="swapDiag">Swap Diagonals</button>
+        <button id="swapLR">Swap Left/Right</button>
+        <button id="swapTB">Swap Top/Bottom</button>
+        <button id="undo" class="ghost">Undo</button>
+        <button id="redo" class="ghost">Redo</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button id="copyCss">Copy CSS</button>
+        <button id="copyBg" class="ghost">Copy background</button>
+        <button id="exportPng">Export PNG</button>
+        <button id="exportSvg">Export SVG</button>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <select id="presets">
+          <option value="">— Presets —</option>
+          <option value="#ff5e7b,#ffd86b,#6be7ff,#9b7bff">Sunset Pop</option>
+          <option value="#0fdc82,#00bfa6,#2f80ed,#7b61ff">Aqua Violet</option>
+          <option value="#ff9a9e,#fecfef,#fff1a1,#b8ffb0">Soft Pastel</option>
+          <option value="#f94144,#f3722c,#f8961e,#f9c74f">Warm Four</option>
+        </select>
+        <button id="applyPreset" class="ghost">Apply</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+
+      <div style="margin-top:6px">
+        <div class="small">History / quick picks</div>
+        <div class="history" id="historyRow" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Share & Accessibility</h2>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button id="share">Copy share URL</button>
+        <button id="clearShare" class="ghost">Clear saved</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="small">Center color</div>
+        <div id="centerSw" style="width:40px;height:24px;border-radius:6px;border:1px solid rgba(255,255,255,0.06)">
+        </div>
+        <div class="small" id="contrastInfo"></div>
+      </div>
+
+      <div style="margin-top:8px;font-size:12px;color:#9fb0da">
+        Shortcuts: R=randomize · S=swap diag · E=export PNG · C=copy CSS · Z=undo · Shift+Z=redo
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="bilinear" id="display" role="img" aria-label="Bilinear interpolation preview">
+      <div class="cornerLabel tlc" id="lbl-tl">TL</div>
+      <div class="cornerLabel trc" id="lbl-tr">TR</div>
+      <div class="cornerLabel blc" id="lbl-bl">BL</div>
+      <div class="cornerLabel brc" id="lbl-br">BR</div>
+      <div class="overlay" style="right:10px;top:10px">Bilinear</div>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="copySnippet">Copy vars & snippet</button>
+      <canvas id="previewCanvas" width="200" height="200"
+        style="width:100px;height:100px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)"></canvas>
+      <div class="small">Preview (per-pixel render)</div>
+    </div>
+  </div>
+
+  <script>
+        /* Utilities */
+    function clamp(v, a, b) {
+        return Math.min(b, Math.max(a, v))
+    }
+
+    function hexToRgb(hex) {
+        if (!hex) return [0, 0, 0];
+        hex = hex.replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
+        const n = parseInt(hex, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function rgbToHex([r, g, b]) {
+        return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+
+    function rgbToHsl(r, g, b) {
+        r /= 255;
+        g /= 255;
+        b /= 255;
+        const max = Math.max(r, g, b),
+            min = Math.min(r, g, b);
+        let h = 0,
+            s = 0,
+            l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            switch (max) {
+                case r:
+                    h = (g - b) / d + (g < b ? 6 : 0);
+                    break;
+                case g:
+                    h = (b - r) / d + 2;
+                    break;
+                case b:
+                    h = (r - g) / d + 4;
+                    break;
+            }
+            h /= 6;
+        }
+        return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+    }
+
+    function hslToRgb(h, s, l) {
+        h = ((h % 360) + 360) % 360;
+        s /= 100;
+        l /= 100;
+        if (s === 0) {
+            const v = Math.round(l * 255);
+            return [v, v, v];
+        }
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+
+        function hue2rgb(p, c, q) {
+            if (c < 0) c += 1;
+            if (c > 1) c -= 1;
+            if (c < 1 / 6) return p + (q - p) * 6 * c;
+            if (c < 1 / 2) return q;
+            if (c < 2 / 3) return p + (q - p) * (2 / 3 - c) * 6;
+            return p;
+        }
+        const hk = h / 360;
+        const r = Math.round(hue2rgb(p, q, hk + 1 / 3) * 255);
+        const g = Math.round(hue2rgb(p, q, hk) * 255);
+        const b = Math.round(hue2rgb(p, q, hk - 1 / 3) * 255);
+        return [r, g, b];
+    }
+
+    function contrastRatio(rgb1, rgb2) {
+        function lum([r, g, b]) {
+            const rs = [r, g, b].map(v => {
+                v /= 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * rs[0] + 0.7152 * rs[1] + 0.0722 * rs[2];
+        }
+        const L1 = lum(rgb1),
+            L2 = lum(rgb2);
+        const brighter = Math.max(L1, L2),
+            darker = Math.min(L1, L2);
+        return (brighter + 0.05) / (darker + 0.05);
+    }
+
+    /* App state + history */
+    const corners = {
+        tl: '#ff4d4d',
+        tr: '#4d7bff',
+        bl: '#ffd24d',
+        br: '#39d98a'
+    };
+    const undoStack = [],
+        redoStack = [];
+    const localKey = 'bilinear:colors';
+    const historyKey = 'bilinear:history';
+
+    function pushHistory(snapshot) {
+        undoStack.push(JSON.stringify(snapshot));
+        if (undoStack.length > 100) undoStack.shift();
+        redoStack.length = 0;
+        updateUndoUI();
+    }
+
+    function snapshot() {
+        return {
+            ...corners
+        };
+    }
+
+    function applySnapshot(snap, push = true) {
+        corners.tl = snap.tl;
+        corners.tr = snap.tr;
+        corners.bl = snap.bl;
+        corners.br = snap.br;
+        updateAll();
+        if (push) pushHistory(snap);
+        try {
+            localStorage.setItem(localKey, JSON.stringify(snap));
+        } catch (e) {}
+    }
+
+    /* DOM refs */
+    const inputs = {
+        tl: document.getElementById('c-tl'),
+        tr: document.getElementById('c-tr'),
+        bl: document.getElementById('c-bl'),
+        br: document.getElementById('c-br')
+    };
+    const hexDisplays = {
+        tl: document.getElementById('v-tl'),
+        tr: document.getElementById('v-tr'),
+        bl: document.getElementById('v-bl'),
+        br: document.getElementById('v-br')
+    };
+    const display = document.getElementById('display');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const centerSw = document.getElementById('centerSw');
+    const contrastInfo = document.getElementById('contrastInfo');
+    const historyRow = document.getElementById('historyRow');
+
+    /* initialize from localStorage or URL */
+    function loadInitial() {
+        const params = new URLSearchParams(location.search);
+        const urlColors = {};
+        ['tl', 'tr', 'bl', 'br'].forEach(k => {
+            if (params.get(k)) urlColors[k] = params.get(k);
+        });
+        if (Object.keys(urlColors).length === 4) {
+            Object.assign(corners, urlColors);
+            applySnapshot(corners, false);
+            pushHistory(snapshot());
+            return;
+        }
+        try {
+            const saved = JSON.parse(localStorage.getItem(localKey));
+            if (saved && saved.tl && saved.tr && saved.bl && saved.br) {
+                Object.assign(corners, saved);
+                applySnapshot(corners, false);
+                pushHistory(snapshot());
+                return;
+            }
+        } catch (e) {}
+        applySnapshot(corners, true);
+    }
+    loadInitial();
+
+    /* UI update functions */
+    function setCSSVars() {
+        document.documentElement.style.setProperty('--tl', corners.tl);
+        document.documentElement.style.setProperty('--tr', corners.tr);
+        document.documentElement.style.setProperty('--bl', corners.bl);
+        document.documentElement.style.setProperty('--br', corners.br);
+    }
+
+    function updateInputs() {
+        inputs.tl.value = corners.tl;
+        inputs.tr.value = corners.tr;
+        inputs.bl.value = corners.bl;
+        inputs.br.value = corners.br;
+        hexDisplays.tl.textContent = corners.tl.toLowerCase();
+        hexDisplays.tr.textContent = corners.tr.toLowerCase();
+        hexDisplays.bl.textContent = corners.bl.toLowerCase();
+        hexDisplays.br.textContent = corners.br.toLowerCase();
+    }
+
+    function updatePreviewCanvas(size = 200) {
+        const dpr = window.devicePixelRatio || 1;
+        const w = size * dpr;
+        const h = size * dpr;
+        const ctx = previewCanvas.getContext('2d');
+        previewCanvas.width = w;
+        previewCanvas.height = h;
+        previewCanvas.style.width = (size / 2) + 'px';
+        previewCanvas.style.height = (size / 2) + 'px';
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+        const c00 = hexToRgb(corners.tl),
+            c10 = hexToRgb(corners.tr),
+            c01 = hexToRgb(corners.bl),
+            c11 = hexToRgb(corners.br);
+        for (let y = 0; y < h; y++) {
+            const v = h === 1 ? 0 : y / (h - 1);
+            const oneMinusV = 1 - v;
+            for (let x = 0; x < w; x++) {
+                const u = w === 1 ? 0 : x / (w - 1);
+                const omu = 1 - u;
+                const w00 = omu * oneMinusV,
+                    w10 = u * oneMinusV,
+                    w01 = omu * v,
+                    w11 = u * v;
+                const idx = (y * w + x) * 4;
+                data[idx] = Math.round(w00 * c00[0] + w10 * c10[0] + w01 * c01[0] + w11 * c11[0]);
+                data[idx + 1] = Math.round(w00 * c00[1] + w10 * c10[1] + w01 * c01[1] + w11 * c11[1]);
+                data[idx + 2] = Math.round(w00 * c00[2] + w10 * c10[2] + w01 * c01[2] + w11 * c11[2]);
+                data[idx + 3] = 255;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+        const center = bilinearAt(0.5, 0.5);
+        centerSw.style.background = rgbToHex(center);
+        const crWhite = contrastRatio(center, [255, 255, 255]).toFixed(2);
+        const crBlack = contrastRatio(center, [0, 0, 0]).toFixed(2);
+        contrastInfo.textContent = `W:${crWhite} · B:${crBlack}`;
+    }
+
+    function bilinearAt(u, v) {
+        const c00 = hexToRgb(corners.tl),
+            c10 = hexToRgb(corners.tr),
+            c01 = hexToRgb(corners.bl),
+            c11 = hexToRgb(corners.br);
+        const omu = 1 - u,
+            omv = 1 - v;
+        const w00 = omu * omv,
+            w10 = u * omv,
+            w01 = omu * v,
+            w11 = u * v;
+        const R = Math.round(w00 * c00[0] + w10 * c10[0] + w01 * c01[0] + w11 * c11[0]);
+        const G = Math.round(w00 * c00[1] + w10 * c10[1] + w01 * c01[1] + w11 * c11[1]);
+        const B = Math.round(w00 * c00[2] + w10 * c10[2] + w01 * c01[2] + w11 * c11[2]);
+        return [R, G, B];
+    }
+
+    function updateHistoryUI() {
+        historyRow.innerHTML = '';
+        try {
+            const arr = JSON.parse(localStorage.getItem(historyKey) || '[]');
+            arr.slice().reverse().forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'sw';
+                btn.style.background = `linear-gradient(180deg, ${item.tl}, ${item.tr}), linear-gradient(90deg, ${item.bl}, ${item.br})`;
+                btn.title = `${item.tl} ${item.tr} ${item.bl} ${item.br}`;
+                btn.addEventListener('click', () => applySnapshot(item, true));
+                historyRow.appendChild(btn);
+            });
+        } catch (e) {}
+    }
+
+    function saveToHistory(item) {
+        try {
+            const arr = JSON.parse(localStorage.getItem(historyKey) || '[]');
+            arr.push(item);
+            if (arr.length > 50) arr.shift();
+            localStorage.setItem(historyKey, JSON.stringify(arr));
+        } catch (e) {}
+        updateHistoryUI();
+    }
+
+    function updateUndoUI() {
+        document.getElementById('undo').disabled = undoStack.length === 0;
+        document.getElementById('redo').disabled = redoStack.length === 0;
+    }
+
+    /* main UI update wrapper */
+    function updateAll() {
+        setCSSVars();
+        updateInputs();
+        updatePreviewCanvas(200);
+        updateHistoryUI();
+    }
+
+    /* wire inputs */
+    Object.keys(inputs).forEach(key => {
+        inputs[key].addEventListener('input', (e) => {
+            corners[key] = e.target.value.toLowerCase();
+            applySnapshot(snapshot());
+            saveToHistory(snapshot());
+        });
+    });
+
+    /* eyedropper */
+    async function tryEyeDropperForCorner(corner) {
+        if (!('EyeDropper' in window)) {
+            alert('EyeDropper API not supported in this browser.');
+            return;
+        }
+        try {
+            const eye = new EyeDropper();
+            const result = await eye.open();
+            if (result && result.sRGBHex) {
+                corners[corner] = result.sRGBHex.toLowerCase();
+                applySnapshot(snapshot());
+                saveToHistory(snapshot());
+            }
+        } catch (e) {
+            console.error('EyeDropper error', e);
+        }
+    }
+    document.querySelectorAll('[data-eyedropper]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const c = btn.getAttribute('data-eyedropper');
+            tryEyeDropperForCorner(c);
+        });
+    });
+
+    /* swap buttons; data-swap swaps with opposite corner */
+    document.querySelectorAll('[data-swap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const c = btn.getAttribute('data-swap');
+            if (c === 'tl') {
+                const tmp = corners.tl;
+                corners.tl = corners.br;
+                corners.br = tmp;
+            } else if (c === 'tr') {
+                const tmp = corners.tr;
+                corners.tr = corners.bl;
+                corners.bl = tmp;
+            } else if (c === 'bl') {
+                const tmp = corners.bl;
+                corners.bl = corners.tr;
+                corners.tr = tmp;
+            } else if (c === 'br') {
+                const tmp = corners.br;
+                corners.br = corners.tl;
+                corners.tl = tmp;
+            }
+            applySnapshot(snapshot());
+            saveToHistory(snapshot());
+        });
+    });
+
+    /* HSL sliders */
+    const sh = document.getElementById('s-h'),
+        ss = document.getElementById('s-s'),
+        sl = document.getElementById('s-l');
+    const shVal = document.getElementById('shVal'),
+        ssVal = document.getElementById('ssVal'),
+        slVal = document.getElementById('slVal');
+    const cornerSelect = document.getElementById('cornerSelect'),
+        applyHsl = document.getElementById('applyHsl');
+
+    function loadHslForCorner(corner) {
+        const rgb = hexToRgb(corners[corner]);
+        const hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+        sh.value = hsl[0];
+        ss.value = hsl[1];
+        sl.value = hsl[2];
+        shVal.textContent = hsl[0];
+        ssVal.textContent = hsl[1] + '%';
+        slVal.textContent = hsl[2] + '%';
+    }
+    cornerSelect.addEventListener('change', () => loadHslForCorner(cornerSelect.value));
+    [sh, ss, sl].forEach(el => {
+        el.addEventListener('input', () => {
+            shVal.textContent = sh.value;
+            ssVal.textContent = ss.value + '%';
+            slVal.textContent = sl.value + '%';
+        });
+    });
+    applyHsl.addEventListener('click', () => {
+        const corner = cornerSelect.value;
+        const rgb = hslToRgb(Number(sh.value), Number(ss.value), Number(sl.value));
+        corners[corner] = rgbToHex(rgb);
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+
+    /* randomize / swaps */
+    document.getElementById('random').addEventListener('click', () => {
+        function rand() {
+            return '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+        }
+        corners.tl = rand();
+        corners.tr = rand();
+        corners.bl = rand();
+        corners.br = rand();
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+    document.getElementById('swapDiag').addEventListener('click', () => {
+        const tmp = corners.tl;
+        corners.tl = corners.br;
+        corners.br = tmp;
+        const tmp2 = corners.tr;
+        corners.tr = corners.bl;
+        corners.bl = tmp2;
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+    document.getElementById('swapLR').addEventListener('click', () => {
+        [corners.tl, corners.tr] = [corners.tr, corners.tl];
+        [corners.bl, corners.br] = [corners.br, corners.bl];
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+    document.getElementById('swapTB').addEventListener('click', () => {
+        [corners.tl, corners.bl] = [corners.bl, corners.tl];
+        [corners.tr, corners.br] = [corners.br, corners.tr];
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+
+    /* presets */
+    document.getElementById('applyPreset').addEventListener('click', () => {
+        const val = document.getElementById('presets').value;
+        if (!val) return;
+        const [a, b, c, d] = val.split(',');
+        corners.tl = a;
+        corners.tr = b;
+        corners.bl = c;
+        corners.br = d;
+        applySnapshot(snapshot());
+        saveToHistory(snapshot());
+    });
+
+    /* reset */
+    document.getElementById('reset').addEventListener('click', () => {
+        const defaults = {
+            tl: '#ff4d4d',
+            tr: '#4d7bff',
+            bl: '#ffd24d',
+            br: '#39d98a'
+        };
+        applySnapshot(defaults);
+        saveToHistory(snapshot());
+    });
+
+    /* share URL copy */
+    document.getElementById('share').addEventListener('click', async () => {
+        const url = new URL(location.href);
+        url.searchParams.set('tl', corners.tl);
+        url.searchParams.set('tr', corners.tr);
+        url.searchParams.set('bl', corners.bl);
+        url.searchParams.set('br', corners.br);
+        try {
+            await navigator.clipboard.writeText(url.toString());
+            alert('Share URL copied to clipboard');
+        } catch (e) {
+            prompt('Share URL', url.toString());
+        }
+    });
+    document.getElementById('clearShare').addEventListener('click', () => {
+        try {
+            localStorage.removeItem(localKey);
+            localStorage.removeItem(historyKey);
+            alert('Saved data cleared');
+        } catch (e) {
+            alert('Could not clear');
+        }
+    });
+
+    /* copy CSS variables and snippet */
+    document.getElementById('copyCss').addEventListener('click', async () => {
+        const cssVars = `:root{\n  --tl: ${corners.tl};\n  --tr: ${corners.tr};\n  --bl: ${corners.bl};\n  --br: ${corners.br};\n}`;
+        try {
+            await navigator.clipboard.writeText(cssVars);
+            alert('CSS variables copied');
+        } catch (e) {
+            prompt('CSS variables', cssVars);
+        }
+    });
+    document.getElementById('copyBg').addEventListener('click', async () => {
+        const bg = `background:\n  linear-gradient(to bottom, var(--tl) 0%, var(--tr) 100%) /* top row (masked) */,\n  linear-gradient(to right, var(--bl), var(--br)); /* bottom row */`;
+        const snippet = `/* Use with the bilinear layering technique in the demo */\n${bg}`;
+        try {
+            await navigator.clipboard.writeText(snippet);
+            alert('Background snippet copied');
+        } catch (e) {
+            prompt('Background snippet', snippet);
+        }
+    });
+    document.getElementById('copySnippet').addEventListener('click', async () => {
+        const snippet = `:root{\n  --tl: ${corners.tl};\n  --tr: ${corners.tr};\n  --bl: ${corners.bl};\n  --br: ${corners.br};\n}\n\n/* bilinear layering */\n.element{\n  background:\n    linear-gradient(to right, var(--bl), var(--br)),\n    linear-gradient(to right, var(--tl), var(--tr));\n  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));\n  mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));\n}`;
+        try {
+            await navigator.clipboard.writeText(snippet);
+            alert('Copied variables + snippet');
+        } catch (e) {
+            prompt('CSS snippet', snippet);
+        }
+    });
+
+    /* export per-pixel PNG (uses bilinear math) */
+    document.getElementById('exportPng').addEventListener('click', () => {
+        const size = Math.min(2048, Math.max(128, Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.6)));
+        const dpr = window.devicePixelRatio || 1;
+        const w = size * dpr;
+        const h = size * dpr;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+        const c00 = hexToRgb(corners.tl),
+            c10 = hexToRgb(corners.tr),
+            c01 = hexToRgb(corners.bl),
+            c11 = hexToRgb(corners.br);
+        for (let y = 0; y < h; y++) {
+            const v = h === 1 ? 0 : y / (h - 1);
+            const omv = 1 - v;
+            for (let x = 0; x < w; x++) {
+                const u = w === 1 ? 0 : x / (w - 1);
+                const omu = 1 - u;
+                const w00 = omu * omv,
+                    w10 = u * omv,
+                    w01 = omu * v,
+                    w11 = u * v;
+                const idx = (y * w + x) * 4;
+                data[idx] = Math.round(w00 * c00[0] + w10 * c10[0] + w01 * c01[0] + w11 * c11[0]);
+                data[idx + 1] = Math.round(w00 * c00[1] + w10 * c10[1] + w01 * c01[1] + w11 * c11[1]);
+                data[idx + 2] = Math.round(w00 * c00[2] + w10 * c10[2] + w01 * c01[2] + w11 * c11[2]);
+                data[idx + 3] = 255;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+        canvas.toBlob(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bilinear.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }, 'image/png');
+    });
+
+    /* export SVG (layered gradients + mask to reproduce the CSS preview) */
+    document.getElementById('exportSvg').addEventListener('click', () => {
+        const w = Math.min(2048, Math.max(128, Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.6)));
+        const h = w;
+        const tl = corners.tl,
+            tr = corners.tr,
+            bl = corners.bl,
+            br = corners.br;
+        // Build an SVG that uses two horizontal linearGradients and masks the top with a vertical gradient (alpha 1->0)
+        const svg = `<?xml version="1.0" encoding="utf-8"?>\n` +
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">\n` +
+            `  <defs>\n` +
+            `    <linearGradient id="gBottom" x1="0" y1="0" x2="1" y2="0">\n` +
+            `      <stop offset="0%" stop-color="${bl}"/>\n` +
+            `      <stop offset="100%" stop-color="${br}"/>\n` +
+            `    </linearGradient>\n` +
+            `    <linearGradient id="gTop" x1="0" y1="0" x2="1" y2="0">\n` +
+            `      <stop offset="0%" stop-color="${tl}"/>\n` +
+            `      <stop offset="100%" stop-color="${tr}"/>\n` +
+            `    </linearGradient>\n` +
+            `    <linearGradient id="alphaMask" x1="0" y1="0" x2="0" y2="1">\n` +
+            `      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>\n` +
+            `      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>\n` +
+            `    </linearGradient>\n` +
+            `    <mask id="m">\n` +
+            `      <rect x="0" y="0" width="${w}" height="${h}" fill="url(#alphaMask)"/>\n` +
+            `    </mask>\n` +
+            `  </defs>\n` +
+            `  <!-- bottom layer -->\n` +
+            `  <rect x="0" y="0" width="${w}" height="${h}" fill="url(#gBottom)"/>\n` +
+            `  <!-- top layer masked so its alpha goes 1->0 from top to bottom -->\n` +
+            `  <rect x="0" y="0" width="${w}" height="${h}" fill="url(#gTop)" mask="url(#m)"/>\n` +
+            `</svg>`;
+
+        const blob = new Blob([svg], {
+            type: 'image/svg+xml;charset=utf-8'
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bilinear.svg';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    });
+
+    /* undo / redo */
+    document.getElementById('undo').addEventListener('click', () => {
+        if (undoStack.length === 0) return;
+        const last = undoStack.pop();
+        redoStack.push(JSON.stringify(snapshot()));
+        const snap = JSON.parse(last);
+        applySnapshot(snap, false);
+        updateUndoUI();
+    });
+    document.getElementById('redo').addEventListener('click', () => {
+        if (redoStack.length === 0) return;
+        const last = redoStack.pop();
+        undoStack.push(JSON.stringify(snapshot()));
+        const snap = JSON.parse(last);
+        applySnapshot(snap, false);
+        updateUndoUI();
+    });
+
+    /* keyboard shortcuts */
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'r' || e.key === 'R') {
+            document.getElementById('random').click();
+        }
+        if (e.key === 's' || e.key === 'S') {
+            document.getElementById('swapDiag').click();
+        }
+        if (e.key === 'e' || e.key === 'E') {
+            document.getElementById('exportPng').click();
+        }
+        if (e.key === 'c' || e.key === 'C') {
+            document.getElementById('copySnippet').click();
+        }
+        if (e.key === 'z' || e.key === 'Z') {
+            if (e.shiftKey) document.getElementById('redo').click();
+            else document.getElementById('undo').click();
+        }
+    });
+
+    /* Save to local storage on change (already done in applySnapshot) */
+    updateAll();
+    pushHistory(snapshot());
+    saveToHistory(snapshot());
+    new MutationObserver(() => updatePreviewCanvas(200)).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style']
+    });
+  </script>
+</body>
+
+</html>
